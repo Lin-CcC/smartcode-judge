@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>监考提醒</title>
+    <link rel="stylesheet" href="./src/ui.css" />
+  </head>
+  <body class="overlay">
+    <div class="overlay-card">
+      <h1>检测到与考试无关的程序</h1>
+      <p>请立即关闭以下程序后继续作答：</p>
+      <ul id="overlay-processes"></ul>
+      <p class="hint">本次提醒与进程名称已记录给监考；如无法关闭，请举手联系监考。</p>
+    </div>
+    <script type="module" src="./src/overlay.ts"></script>
+  </body>
+</html>

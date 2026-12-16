@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>智程云评 · 考试客户端</title>
+    <link rel="stylesheet" href="./src/ui.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">智程云评<span>考试客户端</span></div>
+      <div class="status" id="heartbeat-status" data-state="idle">未进入考试</div>
+    </header>
+
+    <main>
+      <section data-step="login" class="card">
+        <h1>学生登录</h1>
+        <p class="hint">使用学校统一账号登录，登录信息仅用于本机入场与心跳。</p>
+        <label>账号<input id="username" autocomplete="username" /></label>
+        <label>密码<input id="password" type="password" autocomplete="current-password" /></label>
+        <div class="error" id="login-error" role="alert"></div>
+        <button id="do-login" class="primary">登录</button>
+      </section>
+
+      <section data-step="selfcheck" class="card" hidden>
+        <h1>环境自检</h1>
+        <p class="hint">自检只读取系统信息，不上传任何窗口标题或文件内容。</p>
+        <ul class="checks" id="check-list"></ul>
+        <div class="error" id="check-error" role="alert"></div>
+        <div class="row">
+          <button id="recheck">重新检测</button>
+          <button id="to-consent" class="primary" disabled>继续</button>
+        </div>
+      </section>
+
+      <section data-step="consent" class="card" hidden>
+        <h1 id="consent-title">正式考试客户端监考说明</h1>
+        <div class="consent" id="consent-body"></div>
+        <label class="inline"><input type="checkbox" id="consent-check" /> 我已阅读并同意上述监考说明</label>
+        <div class="row">
+          <button id="consent-back">返回</button>
+          <button id="consent-continue" class="primary" disabled>同意并继续</button>
+        </div>
+      </section>
+
+      <section data-step="pick" class="card" hidden>
+        <h1>选择考试</h1>
+        <p class="hint">只列出你所在的、已发布的正式考试。</p>
+        <ul class="activities" id="activity-list"></ul>
+        <div class="error" id="pick-error" role="alert"></div>
+        <details>
+          <summary>监考提供了考试编号？</summary>
+          <label>考试编号<input id="activity-id" inputmode="numeric" placeholder="例如 148" /></label>
+          <button id="open-by-id">按编号进入</button>
+        </details>
+      </section>
+
+      <section data-step="entry" class="card" hidden>
+        <h1>入场</h1>
+        <div class="row between">
+          <span class="hint" id="entry-seat"></span>
+          <button id="switch-mode" class="link">改用密码入场</button>
+        </div>
+
+        <div id="mode-qr">
+          <p class="hint">请监考使用监考小程序扫描下方二维码；二维码每 45 秒自动刷新。</p>
+          <div class="qr" id="qr-box" aria-label="入场二维码"></div>
+          <div class="row">
+            <button id="refresh-qr">刷新二维码</button>
+            <span class="hint" id="qr-timer"></span>
+          </div>
+          <p class="hint" id="poll-state">等待监考授权…</p>
+        </div>
+
+        <div id="mode-password" hidden>
+          <p class="hint">输入监考发放的 8 位一次性考试密码。</p>
+          <label>考试密码<input id="entry-code" autocomplete="off" maxlength="12" placeholder="例如 ABCD2345" /></label>
+          <div class="error" id="password-error" role="alert"></div>
+          <div class="row">
+            <button id="submit-password" class="primary">验证并进入考试</button>
+            <button id="switch-mode-2">改用扫码入场</button>
+          </div>
+        </div>
+
+        <div class="error" id="entry-error" role="alert"></div>
+      </section>
+
+      <section data-step="waiting" class="card" hidden>
+        <h1 id="wait-title">等待开考</h1>
+        <p class="hint">入场已授权。到考试开始时间后，客户端会自动打开答题界面，无需手动操作。</p>
+        <dl class="facts">
+          <dt>开始时间</dt><dd id="wait-start">—</dd>
+          <dt>结束时间</dt><dd id="wait-end">—</dd>
+          <dt>座位</dt><dd id="wait-seat">—</dd>
+          <dt>准考证号</dt><dd id="wait-ticket">—</dd>
+        </dl>
+        <div class="countdown" id="wait-countdown">—</div>
+        <p class="hint" id="wait-note">正在等待开考…</p>
+        <div class="row">
+          <button id="open-workspace" class="primary" disabled>进入答题</button>
+          <button id="end-exam-2" class="danger">结束并离场</button>
+        </div>
+        <div class="error" id="wait-error" role="alert"></div>
+      </section>
+
+      <section data-step="exam" class="card" hidden>
+        <h1>考试进行中</h1>
+        <p class="hint">答题界面已打开，客户端正在监考。请保持客户端运行，不要切换到其他程序。</p>
+        <dl class="facts">
+          <dt>座位</dt><dd id="exam-seat">—</dd>
+          <dt>准考证号</dt><dd id="exam-ticket">—</dd>
+          <dt>心跳</dt><dd id="exam-heartbeat">正常</dd>
+        </dl>
+        <p class="privacy">本次监考只采集进程名称、前台类别、全屏状态、显示器数量、远程桌面/虚拟机检测结果、客户端/系统版本、设备标识与时间；不会采集屏幕、摄像头、麦克风、键盘、剪贴板或文件内容。</p>
+        <div class="row">
+          <button id="reopen-workspace" class="primary">重新打开答题界面</button>
+          <button id="end-exam" class="danger">结束考试并离场</button>
+        </div>
+        <div class="error" id="exam-error" role="alert"></div>
+      </section>
+    </main>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

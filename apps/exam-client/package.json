@@ -1,0 +1,29 @@
+{
+  "name": "scj-exam-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build:main": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "build:renderer": "vite build --config vite.renderer.config.ts",
+    "build": "npm run build:main && npm run build:renderer",
+    "dev": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
+    "test": "vitest run",
+    "smoke:probes": "node scripts/probe-smoke.mjs",
+    "mock": "node scripts/mock-api.mjs",
+    "package": "npm run build && npx @electron/packager . scj-exam-client --platform=win32 --arch=x64 --out=release --overwrite"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "@types/node": "^25.4.0",
+    "electron": "38.2.2",
+    "typescript": "~5.9.3",
+    "vite": "7.3.2",
+    "vitest": "4.0.18"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.5.0"
+  }
+}

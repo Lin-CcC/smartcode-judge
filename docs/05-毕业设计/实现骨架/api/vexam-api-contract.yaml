@@ -1,0 +1,150 @@
+openapi: 3.0.3
+info:
+  title: SCJ 课题三 · 虚拟考生对抗测试增强 API 契约
+  version: 1.0.0
+  description: |
+    依据 03 SDD v2.0 §14.4 接口补充。仅列 v2.0 增强接口；管理端为主（ADMIN），缺陷只读可 TEACHER。
+    安全：轨迹回放脱敏，只含元数据/关键字段，不含源码全文/姓名/学号/IP。
+servers:
+  - url: /dev-api
+tags:
+  - name: vexam-enhance
+    description: 虚拟考生对抗测试增强（VX-F1~F10）
+security:
+  - bearerAuth: []
+paths:
+  /scj/vexam/assertions:
+    get:
+      tags: [vexam-enhance]
+      summary: 断言库列表（VX-F1）
+      parameters:
+        - name: invariantClass
+          in: query
+          required: false
+          schema: { type: string, enum: [time, state, idempotency, permission, score] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespAssertions' }
+  /scj/vexam/coverage/matrix:
+    get:
+      tags: [vexam-enhance]
+      summary: 场景×不变量覆盖矩阵（VX-F9）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespCoverageMatrix' }
+  /scj/vexam/coverage/gaps:
+    get:
+      tags: [vexam-enhance]
+      summary: 覆盖盲区提示（VX-F9，P2）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespCoverageGaps' }
+  /scj/vexam/findings/clusters:
+    get:
+      tags: [vexam-enhance]
+      summary: 根因簇聚合与趋势（VX-F3）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespClusters' }
+  /scj/vexam/runs/{id}/trace:
+    get:
+      tags: [vexam-enhance]
+      summary: 轨迹分步回放（VX-F4，脱敏）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: step
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespTraceStep' }
+        '404': { description: trace_missing }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Assertion:
+      type: object
+      properties:
+        code: { type: string, example: time.remaining_non_increase }
+        invariantClass: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+    RespAssertions:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Assertion' }
+    RespCoverageMatrix:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: object
+          properties:
+            scenarios: { type: array, items: { type: string } }
+            classes: { type: array, items: { type: string } }
+            covered: { type: array, items: { type: array, items: { type: boolean } } }
+            coverageRate: { type: number }
+    RespCoverageGaps:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              scenarioId: { type: integer, format: int64 }
+              invariantClass: { type: string }
+    ClusterSummary:
+      type: object
+      properties:
+        clusterId: { type: integer, format: int64 }
+        rootCauseSignature: { type: string }
+        occurrence: { type: integer }
+        severityAuto: { type: string }
+    RespClusters:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ClusterSummary' }
+    RespTraceStep:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: object
+          properties:
+            runId: { type: integer, format: int64 }
+            stepNo: { type: integer }
+            method: { type: string }
+            path: { type: string }
+            statusCode: { type: integer }
+            durationMs: { type: integer }
+            keyFields: { type: object, additionalProperties: true }
+            traceId: { type: string }
+            masked: { type: boolean, example: true }

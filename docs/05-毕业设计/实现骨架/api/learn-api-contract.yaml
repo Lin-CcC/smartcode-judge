@@ -1,0 +1,116 @@
+openapi: 3.0.3
+info:
+  title: SCJ 课题二 · 边界审计与自适应练习增强 API 契约
+  version: 1.0.0
+  description: |
+    依据 02 SDD v2.0 §14.4 接口补充。仅列 v2.0 增强接口；C5 画像契约扩展见 components。
+    隐私红线：聚合/预警接口不得返回个体 id/姓名/学号。
+servers:
+  - url: /dev-api
+tags:
+  - name: learn-enhance
+    description: 边界审计与自适应练习增强（LN-F1~F10）
+security:
+  - bearerAuth: []
+paths:
+  /scj/learn/kp/graph:
+    get:
+      tags: [learn-enhance]
+      summary: 知识点先修依赖图（LN-F2）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespKpGraph' }
+  /scj/learn/profile/me/at-risk:
+    get:
+      tags: [learn-enhance]
+      summary: 本人"假会"预警（LN-F7，学生自省）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespAtRisk' }
+  /scj/learn/plan/me/path:
+    get:
+      tags: [learn-enhance]
+      summary: 多周学习路径（LN-F5）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespPath' }
+  /scj/learn/error-book/relearn:
+    post:
+      tags: [learn-enhance]
+      summary: 错题定向重练（LN-F6，P2）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                problemId: { type: integer, format: int64 }
+      responses:
+        '200': { description: OK }
+        '403': { description: 非本人错题 }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    KpNode:
+      type: object
+      properties:
+        kpId: { type: string }
+        name: { type: string }
+        prereq: { type: array, items: { type: string } }
+    RespKpGraph:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/KpNode' }
+    AtRiskItem:
+      type: object
+      properties:
+        kpId: { type: string }
+        mastery: { type: number }
+        recentAcRate: { type: number }
+        atRisk: { type: boolean }
+    RespAtRisk:
+      type: object
+      description: 仅用于本人自省/教师聚合，不含他人 PII
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/AtRiskItem' }
+    PathStep:
+      type: object
+      properties:
+        week: { type: integer }
+        kpId: { type: string }
+        reason: { type: string }
+    RespPath:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: object
+          properties:
+            schemaVersion: { type: string, example: learn_profile.v1 }
+            modelCode: { type: string, description: 'LN-F1 statistical/bkt' }
+            steps:
+              type: array
+              items: { $ref: '#/components/schemas/PathStep' }
+    LearnProfileV1Extension:
+      type: object
+      description: C5 learn_profile.v1 扩展字段（LN-F10，供课题三）
+      properties:
+        abilityTier: { type: string, description: '能力档位 low/medium/high' }
+        stability: { type: number, description: '掌握稳定性 [0,1]' }

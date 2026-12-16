@@ -1,0 +1,117 @@
+openapi: 3.0.3
+info:
+  title: SCJ 课题一 · 题库质检增强 API 契约
+  version: 1.0.0
+  description: |
+    依据 01 SDD v2.0 §14.4 接口补充。仅列 v2.0 增强接口；
+    P0 基线接口见 docs/02-设计/API接口规范.md。所有接口经 @ScjPortal(TEACHER,ADMIN) + 权限码。
+servers:
+  - url: /dev-api
+tags:
+  - name: qa-enhance
+    description: 题库质检增强（QA-F1~F10）
+security:
+  - bearerAuth: []
+paths:
+  /scj/qa/problems/{problemId}/report/latest/case-value:
+    get:
+      tags: [qa-enhance]
+      summary: 测试点价值明细（QA-F3）
+      parameters:
+        - name: problemId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespCaseValue' }
+        '403': { description: 越权/非 owner }
+  /scj/qa/problems/{problemId}/quality-trend:
+    get:
+      tags: [qa-enhance]
+      summary: 多次质检质量趋势（QA-F8）
+      parameters:
+        - name: problemId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespTrend' }
+  /scj/qa/jobs:
+    post:
+      tags: [qa-enhance]
+      summary: 发起质检（支持增量，QA-F5）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QaJobCreateCmd' }
+      responses:
+        '200':
+          description: 任务已创建
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RespJobId' }
+        '409': { description: 'incremental_unavailable / invalid_strategy' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    QaJobCreateCmd:
+      type: object
+      required: [problemId]
+      properties:
+        problemId: { type: integer, format: int64 }
+        incrementalBaseJobId:
+          type: integer
+          format: int64
+          nullable: true
+          description: QA-F5 增量质检基线任务（同题、已完成）
+    CaseValueItem:
+      type: object
+      properties:
+        caseId: { type: integer, format: int64 }
+        value: { type: number, description: '归一化价值分 [0,1]' }
+        killCount: { type: integer }
+        redundant: { type: boolean, description: 'QA-F4 冗余候选' }
+    RespCaseValue:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: object
+          properties:
+            schemaVersion: { type: string, example: qa_report.v1 }
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/CaseValueItem' }
+    TrendPoint:
+      type: object
+      properties:
+        jobId: { type: integer, format: int64 }
+        fragility: { type: number, nullable: true }
+        grade: { type: string }
+        qualityGrade: { type: string, description: 'QA-F9 A/B/C/D' }
+        createdAt: { type: string, format: date-time }
+    RespTrend:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/TrendPoint' }
+    RespJobId:
+      type: object
+      properties:
+        code: { type: integer, example: 200 }
+        data:
+          type: object
+          properties:
+            jobId: { type: integer, format: int64 }

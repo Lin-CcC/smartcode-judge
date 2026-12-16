@@ -1,0 +1,79 @@
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- env / secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Java ---
+**/target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# --- Node ---
+**/node_modules/
+**/dist/
+**/.vite/
+**/coverage/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# --- Python ---
+**/__pycache__/
+**/.venv/
+**/venv/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- runtime data / artifacts ---
+/data/
+logs/
+tmp/
+*.log
+judge-work/
+uploads/
+
+# --- test artifacts ---
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+
+# --- 本机开发夹具：脚本入库（它们是回归套件本身），凭据与数据一律不入库 ---
+.local/*
+!.local/*.py
+!.local/*.mjs
+!.local/*.md
+.local/tokens.json
+.local/token.txt
+.local/login.json
+.local/mysql-data/
+.local/shots/
+.local/edge-*/
+.local/*.log
+.local/*.json
+!.local/ui_fixture.json
+
+# --- 上游框架源码快照（各自带 .git，入库会变成嵌套仓库） ---
+.upstream/
+
+# --- 生成物暂存 ---
+vibe_images/
+
+# --- Keep frontend Vite env templates ---
+!apps/web/.env.development
+!apps/web/.env.production
+
+# --- Extra local build/tmp exclusions ---
+apps/api/.local_tmp/
+apps/exam-client/dist-electron/
