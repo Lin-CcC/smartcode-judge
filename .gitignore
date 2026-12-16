@@ -12,9 +12,13 @@ Thumbs.db
 *.pem
 *.key
 secrets/
+application-local.yml
+application-local.yaml
+application-local.properties
 
 # --- Java ---
 **/target/
+.flattened-pom.xml
 *.class
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
@@ -44,12 +48,14 @@ tmp/
 *.log
 judge-work/
 uploads/
+*.rdb
+*.aof
 
 # --- test artifacts ---
 tests/e2e/test-results/
 tests/e2e/playwright-report/
 
-# --- 本机开发夹具：脚本入库（它们是回归套件本身），凭据与数据一律不入库 ---
+# --- 保留回归脚本，忽略本地生成的测试数据与凭据 ---
 .local/*
 !.local/*.py
 !.local/*.mjs
@@ -62,7 +68,6 @@ tests/e2e/playwright-report/
 .local/edge-*/
 .local/*.log
 .local/*.json
-!.local/ui_fixture.json
 
 # --- 上游框架源码快照（各自带 .git，入库会变成嵌套仓库） ---
 .upstream/
@@ -77,3 +82,7 @@ vibe_images/
 # --- Extra local build/tmp exclusions ---
 apps/api/.local_tmp/
 apps/exam-client/dist-electron/
+.codeartsdoer/
+.backup/
+*.bak
+docs/05-毕业设计/需求规格.rar

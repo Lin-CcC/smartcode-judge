@@ -1,168 +1,99 @@
-# 智程云评（SmartCode Judge）
+# 智程云评 · SmartCode Judge
 
-面向高校程序设计类课程的**实验、练习与在线考试平台**：支持 C/C++、Python、Java 的在线编写、编译、评测、作业与考试，并在测试点自动判分之外提供**基于 LLM 的辅助评阅 + 人工复核**。
+高校程序设计实验、练习与考试平台。教师可以维护题目、参考解与测试用例，学生可以运行公开样例并提交程序。本仓库以教师提供的 RuoYi-Vue-Plus 5.6.2 工程为基础，保留平台代码、设计资料和回归脚本，供毕业设计协作开发。
 
-> **当前状态：四轮完善 + 三端骨架 R1 + 管理端聚合统计已落地（v0.8，2026-10-30）**
-> RuoYi-Vue-Plus v5.6.2 已落地为 `apps/api`，业务代码集中在单模块 `ruoyi-modules/scj`。已实现并验证：六类题型（编程/判断/单选/多选/程序填空/主观）与客观题自动判分、练习/作业/考试三类活动、服务端计时与超时自动交卷、成绩统计与试卷分析（难度/区分度/得分率/选项分布）、成绩与排名 CSV 导出、主观题「LLM 建议 + 人工终审 + 调分留痕」、考试安排（考场/场次/自动分座/准考证/冲突校验）、**考场签到入场（学生自助 + 监考代签，未签到不得开考）**、**座位名册驱动的监考看板（缺考与签到未开考均显式可见）**与实时预警、按用户限流与并发补偿、**学生/教师/管理员三端首页（`GET /scj/portal/my` 服务端算端 + 跨端一律 403）**、**院系管理员只读聚合统计（`GET /scj/admin/stats/**`，排名剥提交句柄，题面/源码/详情仍 403）**。
-> 验证：API 链式断言 **173/173**、端越权矩阵 **111 条（全部通过 / 0 缺口）**、界面断言 **46/46**、24 人并发压测 0 错（1 Worker 4.81 提交/秒、3 Worker 6.72 提交/秒）、**8 人现场考试走查**（每类告警各有真实触发者，见验证记录 §4.4b）。
-> 仍缺：监考小程序客户端、真实模型接入（当前默认本地启发式建议器）、集中评测、沙箱执行器（评测仍在本机直跑，生产必须替换）、院系范围过滤与管理端报表导出（R3 其余）。
-> 明细与复现步骤：[实现进度与验证记录](docs/03-计划/实现进度与验证记录.md)。
-> 技术基线：**RuoYi-Vue-Plus 5.x 二次开发**（DEC-11=A）：通用系统能力复用框架，教学与评测业务自建。
+[本地启动](#本地启动) · [题库质检入口](#题库质检入口) · [学生协作开发指南](docs/05-毕业设计/学生协作开发指南.md) · [平台文档](docs/README.md) · [原始基线说明](https://github.com/Lin-CcC/smartcode-judge/blob/7f2bc3c93cfa0664b82341c5866120ac836d151d/README.md)
 
----
+> **仅限受控开发环境。** 现有 Worker 在宿主机执行程序，没有隔离沙箱。请只运行自己审查过的固定代码，勿接收外部提交或自动运行模型生成的代码。框架内置的示例密钥和默认账号均视为公开值。请勿把真实凭据、隐藏用例、学生源码或考试记录提交到本仓库。
 
-## 1. 建设目标
+## 先跑一个不需要数据库的测试
 
-| 目标 | 说明 |
-|---|---|
-| 教与学闭环 | 课程 → 班级 → 题目集/作业 → 提交 → 评测 → 成绩 → 学情分析 |
-| 多语言评测 | 首期 C17 / C++17 / Python 3.11 / Java 17；架构可扩展到 Go、Rust、SQL |
-| 在线考试 | 时间窗、自动保存、断线续考、服务端计时、强制交卷 |
-| 考试安排与监考 | 场次/考场/座位/准考证/监考员排考与冲突校验；Web 监考台与监考小程序（签到/核验/上报） |
-| LLM 评阅 | 对主观题、代码质量与思路给结构化建议；证据可追溯、默认本地模型、人工终审 |
-| 私有化 | 默认数据不出校；单机 Compose 试点，K8s 作为后续演进 |
-| 安全 | 不可信代码只在隔离沙箱执行；最小权限、全链路审计 |
-| 少写通用代码 | 复用 RuoYi 的登录、RBAC、菜单、字典、OSS、日志、Excel、代码生成 |
+在仓库根目录运行，需要 Python 3.11 或 3.12，无需安装第三方库。
 
-## 2. 文档导航
-
-| 文档 | 内容 |
-|---|---|
-| [文档总索引](docs/README.md) | 阅读顺序、文档状态、ID 约定 |
-| [竞品分析：PTA / pintia.cn](docs/00-知识库/01-竞品分析-PTA.md) | 公开页面证据 + 授权账号只读走查、功能矩阵、可借鉴与差异点 |
-| [领域术语表](docs/00-知识库/02-领域术语表.md) | 统一术语，避免“题目/试题/任务”混用 |
-| [评测沙箱技术调研](docs/00-知识库/03-评测沙箱技术调研.md) | 隔离方案对比、资源限制、语言配置、容量模型 |
-| [LLM 评阅方案](docs/00-知识库/04-LLM评阅方案.md) | Rubric、证据链、防注入、元评估、隐私 |
-| [技术选型与 ADR](docs/00-知识库/05-技术选型与ADR.md) | 架构与关键选型的决策记录 |
-| [合规与安全边界](docs/00-知识库/06-合规与安全边界.md) | 知识产权、个人信息、学术诚信、逆向边界 |
-| [软件需求规格说明书（SRS）](docs/01-需求/软件需求规格说明书.md) | 角色、功能需求 ID、非功能需求、验收标准 |
-| [软件详细设计说明书（SDD）](docs/02-设计/软件详细设计说明书.md) | C4 架构、模块、时序、状态机、安全、部署 |
-| [数据库设计](docs/02-设计/数据库设计.md) | 表清单、核心 DDL、索引与租户隔离 |
-| [API 接口规范](docs/02-设计/API接口规范.md) | REST 约定、端点清单、SSE、错误码 |
-| [项目目录结构](docs/02-设计/项目目录结构.md) | monorepo 边界、命名、依赖规则 |
-| [里程碑与实施路线](docs/03-计划/里程碑与实施路线.md) | M0–M4、估算、风险、验收门 |
-| [实现进度与验证记录](docs/03-计划/实现进度与验证记录.md) | **已实现/已验证清单**、口径、复现步骤、与设计差异、上线前风险 |
-| [决策清单](docs/03-计划/决策清单.md) | 待拍板的 A/B/C 选项与推荐 |
-
-## 3. 建议技术基线
-
-| 层 | 选型 | 说明 |
-|---|---|---|
-| **基础框架** | **RuoYi-Vue-Plus 5.x**（锁定 tag） | 复用登录、Sa-Token、RBAC、菜单、部门、字典、参数、OSS、操作日志、Excel、定时任务、代码生成 |
-| Web | RuoYi-Vue-Plus `plus-ui`：Vue 3 + TypeScript + Vite + Pinia + Element Plus + Monaco Editor | 学生端 / 教师端 / 监考台 / 管理端同一工程，菜单与按钮权限沿用 `v-hasPermi` |
-| 监考小程序 | uni-app（Vue 3 + TS）→ 微信小程序 | 只做签到/核验/上报；与 Web 共用 `/scj/proctor/**` |
-| 业务 API | Java 17 + Spring Boot 3.x + Sa-Token + MyBatis-Plus + Redisson | 模块化单体；框架模块不改，业务模块 `scj-*` |
-| 数据 | MySQL 8.0 + Redis 7 + MinIO（S3 兼容） | 事务数据 / 会话与缓存 / 代码与测试数据对象 |
-| 评测 | Python 3.11 Worker + Linux 沙箱（go-judge / isolate / nsjail） | 与业务 API 解耦，按队列水平扩展 |
-| LLM 评阅 | Python 3.11 + FastAPI + 本地 OpenAI 兼容模型（vLLM/Ollama） | 云端模型仅显式开启，默认不出校 |
-| 查重 | Python token/AST 归一化 + Winnowing | P1，不进入首期 |
-| 可观测 | OpenTelemetry + Prometheus + Grafana + Loki | 提交链路、评测队列、LLM 调用全链路 |
-| 部署 | Docker Compose（开发/试点）/ Kubernetes（后续） | 评测节点独立池、默认无外网 |
-
-> 选型理由、复用边界与替代方案见 [技术选型与 ADR](docs/00-知识库/05-技术选型与ADR.md)（ADR-003 / ADR-015）。
-> **许可状态**：已拉取 RuoYi-Vue-Plus `v5.6.2`（commit `8136a01`），根 `LICENSE` 为 **MIT**；仍需保留版权声明、核对第三方 `NOTICE`，不删除框架文件头。详见 [合规与安全边界](docs/00-知识库/06-合规与安全边界.md)。
-> 前端配套 `plus-ui` 的匹配 tag 为 `v5.6.2-v2.6.2`。
-> 当前机器已有 Node 24.18、Python 3.11、JDK 17、Maven、Docker CLI；**Docker daemon 未启动、无 WSL 发行版、无本机 gcc/g++**，评测运行时需先补齐（见第 6 节）。
-
-## 4. 目录结构（骨架）
-
-```text
-智能程序设计实验练习与考试平台/
-├─ README.md
-├─ .gitignore
-├─ .editorconfig
-├─ docs/                     # 设计基线与知识库（当前阶段的主产物）
-│  ├─ 00-知识库/
-│  ├─ 01-需求/
-│  ├─ 02-设计/
-│  └─ 03-计划/
-├─ apps/
-│  ├─ web/                   # plus-ui（Vue 3 前端：学生/教师/监考台）
-│  ├─ proctor-miniapp/       # 监考小程序（uni-app，M3）
-│  └─ api/                   # RuoYi 多模块后端
-│     ├─ ruoyi-admin/
-│     ├─ ruoyi-common/
-│     ├─ ruoyi-modules/      # ruoyi-system/job/generator + **scj/**（M1：单模块，按域分包 course/problem/activity/submission/grade）
-│     ├─ ruoyi-api/
-│     └─ sql/                # scj_schema.sql + scj_menu.sql + scj_config.sql（+ v2/v3/v4/v7 升级脚本）
-├─ services/
-│  ├─ judge/                 # 评测 Worker + 沙箱适配
-│  ├─ llm-grader/            # LLM 评阅服务
-│  └─ similarity/            # 代码/文本查重（P1）
-├─ packages/
-│  └─ contracts/             # OpenAPI、JSON Schema、事件契约
-├─ deploy/
-│  ├─ compose/               # 本地/试点编排
-│  └─ k8s/                   # 后续演进
-├─ tests/
-│  └─ e2e/                   # Playwright 端到端与验收脚本
-└─ scripts/                  # 开发、迁移、压测、运维脚本
+```sh
+python -m unittest discover -s services/judge -v
 ```
 
-详细边界与命名规则见 [项目目录结构](docs/02-设计/项目目录结构.md)。
+[两项回归测试](services/judge/test_worker.py)直接调用现有 Worker 的 `execute`。题意是整数分数达到 60 分即及格。只测 59 和 61 分时，误写成 `> 60` 的程序也会通过。补测 60 分后，参考解输出 1，错误解输出 0。两个测试均应显示 `ok`。这一步不经过登录、Redis、回调或落库。
 
-## 5. 首期范围（MVP）
+## 代码地图
 
-- 框架落地：RuoYi-Vue-Plus 初始化、登录/角色/菜单/字典/OSS 跑通。
-- 账户/组织、课程/班级、题库（判断/单选/多选/程序填空/编程/主观）、题目集与作业/考试。
-- C/C++/Python/Java 在线编辑、样例自测、提交、异步评测、结果回放。
-- 考试：时间窗、自动保存、断线续考、服务端计时、强制交卷。
-- 考试安排：场次/考场/座位/准考证/监考员，自动分座与冲突校验（M2）。
-- 监考：Web 监考台（状态/事件/签到核验）+ 监考小程序（签到/核验/上报，M3）；不做摄像头/人脸/录屏。
-- 自动判分 + 教师复核 + LLM 评阅建议（人工终审）。
-- 基础学情统计与审计日志；代码相似度作为 P1，不进入首期。
-- 单机 Docker Compose 试点部署。
+| 要找什么 | 入口 |
+| --- | --- |
+| Java 17 / Spring Boot 启动模块 | [ruoyi-admin](apps/api/ruoyi-admin) · [开发配置](apps/api/ruoyi-admin/src/main/resources/application-dev.yml) |
+| 题库、考试、成绩、评测与 LLM 网关 | [后端业务包](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj) · [Java 测试](apps/api/ruoyi-admin/src/test/java/org/dromara/test) |
+| Vue 3 / TypeScript 前端 | [业务页面](apps/web/src/views/scj) · [请求封装](apps/web/src/api/scj) |
+| 正式评测与非计分自测 | [Worker 说明](services/judge/README.md) · [执行器](services/judge/worker.py) |
+| 可选的 Electron 考试客户端 | [客户端说明](apps/exam-client/README.md)，独立使用 npm |
+| 平台设计与历史验证记录 | [需求](docs/01-需求) · [设计](docs/02-设计) · [历史验证记录](docs/03-计划/实现进度与验证记录.md) |
+| 毕设协作 | [需求规格](docs/05-毕业设计/需求规格) · [实现骨架](docs/05-毕业设计/实现骨架/README.md) · [协作指南](docs/05-毕业设计/学生协作开发指南.md) |
 
-**明确不在 MVP**：多文件编程、数据库编程、交互题、ICPC 滚榜、摄像头/人脸/录屏监考、原生 App（监考小程序除外）、公开题库市场。完整边界见 SRS 第 8 章。
+`deploy/`、`packages/contracts/`、`services/llm-grader/` 等目录目前只有说明。根目录 [.local](.local) 保留了平台回归脚本，部分会写数据或修改账号，仅在隔离测试环境按需使用。UI 测试需要本地生成的 `ui_fixture.json`，由 `.local/ui_fixture.py` 生成，每个环境的记录 ID 都不同。
 
-## 6. 环境前置（运行阶段）
+## 本地启动
 
-| 依赖 | 当前状态 | 说明 |
-|---|---|---|
-| Node.js ≥ 20 | 已装 v24.18.0 | 前端与契约工具 |
-| Python 3.11 | 已装 3.11.9 | 评测 Worker / LLM 服务 |
-| JDK 17 + Maven | 已装 17.0.18 / 3.9.12 | 业务 API |
-| Docker CLI | 已装 29.2.1 | **daemon 未运行**；M1 未依赖 Docker（DEC-10 偏离，待拍板） |
-| WSL2 + Linux 发行版 | **未安装** | 引入 Linux 沙箱评测节点时才需要 |
-| gcc/g++ | **未安装** | 因此 C/C++ 提交在本机判 `CE`；Python 已全链验证 |
-| MySQL 8 | 本机实例，端口 **3307**，库 `ry-vue` | 未用 Docker，端口刻意避开默认 3306 |
-| Redis 7 | 本机实例，端口 **6380** | 评测队列 `scj:judge:queue` |
-| MinIO | 未部署 | 代码与测试数据暂存库字段 |
-| RuoYi-Vue-Plus 源码 | **已获取** v5.6.2（commit `8136a01`）→ `apps/api`；plus-ui `v5.6.2-v2.6.2` → `apps/web` | 框架模块未改源码 |
+准备 JDK 17、Maven 3.9+、Node.js 20.19+（本次使用 24）、pnpm 9+、Python 3.11 或 3.12、MySQL 8 和 Redis 7。先用 `mvn -v` 核对实际 Java 版本。C/C++ 评测另需 gcc/g++，Java 评测需能调用 javac 和 java。
 
-### 本地启动（M1 实测路径）
+### 1. 准备独立开发库
 
-```powershell
-# 依赖：MySQL 3307（库 ry-vue）、Redis 6380
-# 建库顺序（首次部署）：
-#   1) apps/api/script/sql/ry_vue_5.X.sql        框架表与初始账号
-#   2) apps/api/sql/scj_schema.sql               SCJ 业务表（已含 v2~v4、v7 的全部列与新表）
-#   3) apps/api/sql/scj_menu.sql                 SCJ 菜单、scj_teacher/scj_student 角色与授权
-#   4) apps/api/sql/scj_config.sql               会话有效期（12h / 空闲 2h）
-#   5) apps/api/sql/scj_ui_cleanup.sql           隐藏框架演示菜单（可选，试点环境建议执行）
-#   以上文件均幂等，可重复执行；老库升级按 scj_schema_v2.sql → v3 → v4 → v7 顺序补齐
-#   （v5/v6 为 LLM 与三端角色设计预留，当前无对应脚本）。
-cd apps/api; mvn -B -pl ruoyi-admin -am -DskipTests package
-java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev   # 后端 :18080
-python services/judge/worker.py                                            # 评测 Worker
-cd apps/web; npm run dev                                                   # 前端 :5180
+开发配置连接本机 MySQL **3307**、库 `ry-vue` 和 Redis **6380**。确认与本机配置一致。优先用环境变量覆盖本机差异，如 `SPRING_DATASOURCE_DYNAMIC_DATASOURCE_MASTER_PASSWORD`。前端本地覆盖配置放在 `apps/web/.env.development.local`，所有 `VITE_*` 变量都可能出现在浏览器中。
+
+首次安装使用**空库**。按[协作指南第 2.4 节](docs/05-毕业设计/学生协作开发指南.md)的导入顺序执行，下列文件相对仓库根目录。框架建表语句含普通 `CREATE TABLE`，已有数据库请先核对版本，切勿整套重跑。
+
+1. [框架表与初始数据](apps/api/script/sql/ry_vue_5.X.sql)。
+2. [业务基础表](apps/api/sql/scj_schema.sql)，随后按数字顺序执行 [apps/api/sql](apps/api/sql) 下的 `scj_schema_vN.sql`，N 依次取 `2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14`。其中 v8 建立参考解和自测表，v14 调整逐用例输出字段。
+3. 在同一目录依次导入 `scj_menu.sql`、`scj_role_v6.sql`、`scj_menu_llm.sql`、`scj_menu_registration.sql`、`scj_config.sql`。可选运行 `scj_ui_cleanup.sql` 隐藏演示菜单。
+
+毕业设计目录中的 SQL 是待评审的设计草案，跳过这些文件。不要复制他人的数据库目录、Redis 快照或登录状态。
+
+### 2. 启动三个进程
+
+以下每段使用一个新终端，均从仓库根目录开始。
+
+**终端一** 启动 API，等待后端完成启动并监听 18080。
+
+```sh
+cd apps/api
+mvn -B -pl ruoyi-admin -am -DskipTests package
+java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev --server.address=127.0.0.1
 ```
 
-开发档为跑通链路关闭了多租户、API 加密、验证码、Boot Admin、SnailJob；这些开关在生产前必须逐项评估恢复。
-**在补齐沙箱、考试安排与监考之前，本系统只可用于内部开发与试评，不具备正式监考条件。**
+**终端二** 在确认 Redis 仅承载可信开发任务后启动 Worker。
 
-## 7. 合规声明
+```sh
+python services/judge/worker.py
+```
 
-- 本项目是**独立实现**，不复制 pintia.cn/PTA 的源码、题库、视觉资产或文案；竞品分析基于公开页面、公开产品描述，以及账号所有者授权的**只读**教师端走查。
-- 不绕过登录、不批量抓取、不破解读者验证码、不抓取受版权保护的题目内容；走查中未执行任何新增/删除/修改/发布/重测/提交操作，文档不包含学生姓名、学号或源码。
-- 学生代码与考试数据默认不出校；启用云端 LLM 必须由管理员显式开启并告知用户。
-- LLM 评阅只提供建议，最终成绩由教师确认；保留模型版本、提示词版本、证据与人工覆盖记录。
+**终端三** 启动 Web，默认访问 [本机 5180](http://127.0.0.1:5180)，`/dev-api` 由 Vite 代理到后端。
 
-详见 [合规与安全边界](docs/00-知识库/06-合规与安全边界.md)。
+```sh
+cd apps/web
+pnpm install --frozen-lockfile
+pnpm dev --host 127.0.0.1
+```
 
-## 8. 下一步
+联调时检查登录、评测资源页的 Worker 在线状态，再用自建题和固定参考解做一次教师自测，核对逐用例结果。检查正式提交时另用测试班级，勿把自测结果当作成绩。
 
-1. 在 [决策清单](docs/03-计划/决策清单.md) 中确认 **DEC-11 基础框架**（建议 A：RuoYi-Vue-Plus）及部署/LLM 边界。
-2. 评审 [SRS](docs/01-需求/软件需求规格说明书.md) 与 [SDD](docs/02-设计/软件详细设计说明书.md)。
-3. 拉取并锁定 RuoYi-Vue-Plus tag，核对 `LICENSE`/`NOTICE`，初始化 MySQL/Redis，跑通框架登录。
-4. 补齐 Docker/WSL2 或准备 Linux 评测节点，进入 M1“走通一条提交链路”。
+## 题库质检入口
+
+旧资料中的“课题一 / A / qa”对应现在的**基于对抗变异测试的编程题库质检智能体**。检索时按功能和包名定位。原“虚拟考生 / vexam”可供试题对抗测试参考，原“边界审计 / learn”与掌握度估计和知识图谱推荐的范围有差异，需重新核对数据和接口。保留原编号便于追溯。
+
+1. 从[题库页面](apps/web/src/views/scj/problem/index.vue)和[前端请求](apps/web/src/api/scj/problem.ts)找到教师自测。后端 [SelftestController](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/selftest/controller/SelftestController.java) 接收 `POST /scj/problem/{id}/selftest`。
+2. [SelftestService.startByTeacher](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/selftest/service/SelftestService.java) 校验题目归属，取已保存的全部用例。它允许传源码，未传时查参考解。[SelftestBo](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/selftest/domain/SelftestBo.java) 没有临时用例参数。
+3. [JudgeRunQueue](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/common/JudgeRunQueue.java) 负责入队。非计分通道为 `scj:judge:selftest:queue`，结果经 [selftest-callback](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/selftest/controller/SelftestCallbackController.java) 回写。正式提交使用另一条队列。
+4. **联调前需确认** [协作指南第 3.1 节](docs/05-毕业设计/学生协作开发指南.md)拟由教师提供的 `startForAgent` 在当前基线尚未实现。先与平台维护者约定临时用例 ID、输入与预期输出的留存、权限和任务预算。质检运行需与教师自测通过标记隔离，候选用例由教师复核后再采纳。
+
+参考 [质检需求](docs/05-毕业设计/需求规格/01-课题一-对抗式题库质检智能体-需求规格说明书.md)、[质检设计](docs/05-毕业设计/需求规格/01-课题一-对抗式题库质检智能体-软件设计说明书.md) 和 [QA 增强接口草案](docs/05-毕业设计/实现骨架/api/qa-api-contract.yaml)。共享接口调整先记录契约、影响范围与验收方法，沿用已有判题通道和 [LLM 网关](apps/api/ruoyi-modules/scj/src/main/java/org/dromara/scj/llm/service/LlmGateway.java)。
+
+## 提交前验证
+
+本仓库默认分支是 `main`。原指南中的 Gitee 地址、分支名和旧课题编号请按实际仓库核对。改动对应模块后，在表中目录执行命令。涉及共享接口时，说明字段变化、兼容方式和联调结果。
+
+| 目录 | 检查命令 |
+| --- | --- |
+| 仓库根目录 | `python -m unittest discover -s services/judge -v` |
+| `apps/api` | `mvn -B -pl ruoyi-admin -am "-DskipTests=false" "-Dsurefire.failIfNoSpecifiedTests=false" "-Dtest=JudgeRunQueueTest,SelftestFlowTest,SelftestBadgeTest,SelftestSweepTest,ProblemSolutionTest,FunctionHarnessTest" test` |
+| `apps/web` | `pnpm install --frozen-lockfile` 后执行 `pnpm build:prod` |
+| `apps/exam-client` | `npm ci` 后依次执行 `npm test`、`npm run typecheck` 和 `npm run build` |
+
+框架许可见 [后端 LICENSE](apps/api/LICENSE)、[前端 LICENSE](apps/web/LICENSE)。平台资料使用范围见[合规与安全边界](docs/00-知识库/06-合规与安全边界.md)。

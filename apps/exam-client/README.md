@@ -8,7 +8,7 @@
 
 ```bash
 cd apps/exam-client
-npm install --registry=https://registry.npmmirror.com
+npm ci
 npm test                 # core / probes / main 单测
 npm run typecheck
 npm run build
